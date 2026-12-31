@@ -20,29 +20,10 @@ const setupIssues = (issues) => {
     if (issues) {
         console.log(issues);
         issuesRef.orderByChild("date").on("value", function(snapshot) {
-            let html = '';
+            issuesList.replaceChildren();
             snapshot.forEach(snap => {
-                const issue = snap.val();
-                // document.getElementById("issuesList").innerHTML += `
-                const card = `
-                    <div class="card" id="${issue.id}">
-                        <div class="card-body">
-                        <h6 class="card-title">${issue.desc}</h6>
-                        <p>Issue ID: ${issue.id}</p>
-                        <p><span class="label label-info">Status: ${issue.status}</span></p>
-                        <p><span class="glyphicon glyphicon-time">Priority Level: ${issue.priority}</span></p>
-                        <p><span class="glyphicon glyphicon-user">Date created: ${issue.date}</span></p>
-                        ` +
-                        statusButton(issue)
-                        +
-                        ` 
-                        <button onclick="deleteIssue('${issue.id}')" class="btn btn-danger mx-3">Delete</button>
-                        </div>
-                    </div>
-                `;
-                html += card;
+                issuesList.appendChild(renderIssueCard(snap.val(), 'card'));
             });
-            issuesList.innerHTML = html;
         })
     } else {
         container.innerHTML = '<h3>Login to use JS Bug Tracker</h3>'
@@ -79,7 +60,7 @@ filterButtons.addEventListener('click', filterIssues);
 
 function filterIssues(e) {
     document.getElementById('issuesList').innerHTML = "";
-    const priorityLevel = e.target.innerHTML;
+    const priorityLevel = e.target.textContent.trim();
     readFilteredIssues(priorityLevel);
 }
 
@@ -87,34 +68,53 @@ function readFilteredIssues(filterOption) {
     if (filterOption === "All") renderCurrentData();
     issuesRef.orderByChild('priority').equalTo(filterOption).on("value", function(snapshot) {
         snapshot.forEach(snap => {
-            const issue = snap.val();
-            
-            document.getElementById("issuesList").innerHTML += `
-                <div class="card mb-3" id="${issue.id}">
-                    <div class="card-body">
-                        <h6 class="card-title">${issue.desc}</h6>
-                        <p>Issue ID: ${issue.id}</p>
-                        <p><span class="label label-info">Status: ${issue.status}</span></p>
-                        <p><span class="glyphicon glyphicon-time">Priority Level: ${issue.priority}</span></p>
-                        <p><span class="glyphicon glyphicon-user">Date created: ${issue.date}</span></p>
-                        ` +
-                        statusButton(issue)
-                        +
-                        ` 
-                        <button onclick="deleteIssue('${issue.id}')" class="btn btn-danger mx-3">Delete</button>
-                    </div>
-                </div>
-            `
+            issuesList.appendChild(renderIssueCard(snap.val(), 'card mb-3'));
         })
     }
 )}
 
+// Builds an issue card with DOM APIs and textContent, so values read from the
+// database are always treated as text and can never inject HTML or script.
+function renderIssueCard(issue, cardClass) {
+    const el = (tag, className, text) => {
+        const node = document.createElement(tag);
+        if (className) node.className = className;
+        if (text !== undefined) node.textContent = text;
+        return node;
+    };
+    const line = (spanClass, text) => {
+        const p = el('p');
+        p.appendChild(el('span', spanClass, text));
+        return p;
+    };
+    const id = String(issue.id);
+
+    const card = el('div', cardClass);
+    card.id = id;
+    const body = el('div', 'card-body');
+    body.appendChild(el('h6', 'card-title', issue.desc));
+    body.appendChild(el('p', null, `Issue ID: ${id}`));
+    body.appendChild(line('label label-info', `Status: ${issue.status}`));
+    body.appendChild(line('glyphicon glyphicon-time', `Priority Level: ${issue.priority}`));
+    body.appendChild(line('glyphicon glyphicon-user', `Date created: ${issue.date}`));
+    body.appendChild(statusButton(issue));
+
+    const deleteBtn = el('button', 'btn btn-danger mx-3', 'Delete');
+    deleteBtn.addEventListener('click', () => deleteIssue(id));
+    body.appendChild(deleteBtn);
+
+    card.appendChild(body);
+    return card;
+}
+
 function statusButton(issue) {
-    if (issue.status === "Open") {
-        return `<button onclick="setStatusClosed('${issue.id}')" id="closeButton" class="btn btn-warning mx-3">Close</button>`
-    } else {
-        return `<button onclick="setStatusOpen('${issue.id}')" id="openButton" class="btn btn-warning mx-3">Open</button>`
-    }
+    const id = String(issue.id);
+    const isOpen = issue.status === "Open";
+    const btn = document.createElement('button');
+    btn.className = 'btn btn-warning mx-3';
+    btn.textContent = isOpen ? 'Close' : 'Open';
+    btn.addEventListener('click', () => isOpen ? setStatusClosed(id) : setStatusOpen(id));
+    return btn;
 }
 
 function renderCurrentData() {
